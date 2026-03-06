@@ -1,0 +1,79 @@
+<!--
+  ============================================================================
+  Desafio 3 (Médio): Transformação de Resposta com set-body
+  ============================================================================
+
+  Este desafio demonstra como transformar a resposta do backend ANTES de
+  enviá-la ao consumidor da API. Usando set-body no outbound, removemos
+  campos internos que não devem ser expostos externamente.
+
+  Cenário: A Function App retorna campos internos (stock, description)
+  que não devem ser visíveis para parceiros externos. O APIM filtra
+  esses campos na resposta.
+
+  Como aplicar:
+  1. No APIM, na operação "GET getProducts"
+  2. No Outbound processing, clique em "</>"
+  3. Cole o conteúdo da tag <outbound> DENTRO do <outbound> existente
+  4. Teste: GET /products — os campos "stock" e "description" não aparecerão
+
+  Conceitos: set-body (outbound), JObject, LINQ, transformação de resposta
+  Documentação: https://learn.microsoft.com/azure/api-management/set-body-policy
+  ============================================================================
+-->
+<policies>
+  <inbound>
+    <base />
+  </inbound>
+
+  <backend>
+    <base />
+  </backend>
+
+  <outbound>
+    <base />
+
+    <!--
+      set-body no outbound: Transforma o corpo da resposta ANTES de enviar ao cliente.
+
+      O código C# inline (expressões de política) acessa o corpo da resposta como
+      JObject (Newtonsoft.Json) e remove os campos sensíveis de cada produto.
+
+      Campos removidos:
+      - stock: informação interna de estoque
+      - description: texto longo desnecessário para listagem
+
+      Nota: Esta transformação é aplicada APENAS no APIM (gateway layer).
+      O backend continua retornando todos os campos normalmente.
+      Isso demonstra a separação de responsabilidades: o gateway controla
+      o que é exposto, sem precisar alterar o código do backend.
+    -->
+    <set-body>@{
+      var response = context.Response.Body.As<JObject>();
+      var items = response["items"] as JArray;
+
+      if (items != null) {
+        foreach (var item in items) {
+          // Remove campos internos que não devem ser expostos a parceiros
+          item["stock"]?.Parent?.Remove();
+          item["description"]?.Parent?.Remove();
+        }
+      }
+
+      // Também trata o formato legado com "data" como array
+      var data = response["data"] as JArray;
+      if (data != null) {
+        foreach (var item in data) {
+          item["stock"]?.Parent?.Remove();
+          item["description"]?.Parent?.Remove();
+        }
+      }
+
+      return response.ToString();
+    }</set-body>
+  </outbound>
+
+  <on-error>
+    <base />
+  </on-error>
+</policies>

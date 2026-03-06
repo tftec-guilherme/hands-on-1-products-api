@@ -1,0 +1,81 @@
+<!--
+  ============================================================================
+  Política APIM - Hands-on 1: Cache para GET /products (Operation-level)
+  ============================================================================
+
+  Esta política aplica cache na operação GET /products para evitar chamadas
+  repetidas ao backend. O cache usa vary-by-query-parameter para garantir
+  que combinações diferentes de filtros e paginação tenham entradas de cache
+  independentes.
+
+  IMPORTANTE: Esta política deve ser aplicada APENAS na operação GET getProducts,
+  NÃO em "All operations". Para aplicar:
+  1. APIM > APIs > Products API > Design
+  2. Selecione a operação "GET getProducts" (NÃO "All operations")
+  3. Clique em "</>" no Inbound processing
+  4. Cole este XML
+
+  Conceitos abordados:
+  - cache-lookup / cache-store para respostas HTTP
+  - vary-by-query-parameter para cache granular por parâmetros
+  - Diferença entre cache de operação e cache global
+
+  Documentação: https://learn.microsoft.com/azure/api-management/api-management-caching-policies
+  ============================================================================
+-->
+<policies>
+  <inbound>
+    <base />
+
+    <!--
+      cache-lookup: Verifica se há uma resposta em cache para esta combinação de parâmetros.
+
+      vary-by-query-parameter: Lista de query parameters que diferenciam entradas de cache.
+      Isso garante que:
+      - GET /products?category=eletronicos  →  cache separado
+      - GET /products?page=1&pageSize=3     →  cache separado
+      - GET /products?category=vestuario&page=2&pageSize=5  →  cache separado
+
+      Se NÃO usarmos vary-by-query-parameter, TODAS as chamadas GET /products
+      retornariam o mesmo cache, independente dos filtros — um bug comum!
+
+      Nota sobre o Quiz Q14: A pergunta sobre cache vary-by testa exatamente
+      este conceito. Sem vary-by correto, a API retornaria dados incorretos
+      para filtros diferentes.
+    -->
+    <cache-lookup
+      vary-by-developer="false"
+      vary-by-developer-groups="false"
+      downstream-caching-type="none">
+      <vary-by-query-parameter>category</vary-by-query-parameter>
+      <vary-by-query-parameter>page</vary-by-query-parameter>
+      <vary-by-query-parameter>pageSize</vary-by-query-parameter>
+    </cache-lookup>
+  </inbound>
+
+  <backend>
+    <base />
+  </backend>
+
+  <outbound>
+    <base />
+
+    <!--
+      cache-store: Armazena a resposta do backend no cache interno do APIM.
+
+      duration="300" → Cache válido por 5 minutos (300 segundos).
+      Após esse período, a próxima requisição buscará dados frescos do backend.
+
+      Em cenários de produção, ajuste o duration conforme a frequência de
+      atualização dos dados:
+      - Dados que mudam raramente (catálogo): 300-600 segundos
+      - Dados que mudam frequentemente (estoque): 30-60 segundos
+      - Dados em tempo real (preços): sem cache ou 5-10 segundos
+    -->
+    <cache-store duration="300" />
+  </outbound>
+
+  <on-error>
+    <base />
+  </on-error>
+</policies>

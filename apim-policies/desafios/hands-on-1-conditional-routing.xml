@@ -1,0 +1,83 @@
+<!--
+  ============================================================================
+  Desafio 2 (Médio): Roteamento Condicional com <choose>
+  ============================================================================
+
+  Este desafio demonstra a política <choose> do APIM (equivalente a if/else)
+  combinada com <set-backend-service> para rotear requisições para backends
+  diferentes baseado em um header personalizado.
+
+  Cenário: Uma API multi-região onde o header X-Region determina qual
+  backend processa a requisição.
+
+  Como aplicar:
+  1. No APIM, na operação "All operations" ou em uma operação específica
+  2. No Inbound processing, clique em "</>"
+  3. Cole o conteúdo da tag <inbound> DENTRO do <inbound> existente
+     (após as políticas de JWT e rate-limit)
+  4. Teste enviando requisições com diferentes headers X-Region
+
+  Nota: Como este é um hands-on educacional, os backends apontam para a mesma
+  Function App. Em produção, cada URL seria uma instância diferente.
+
+  Conceitos: <choose>, <when>, <otherwise>, <set-backend-service>
+  Documentação: https://learn.microsoft.com/azure/api-management/choose-policy
+  ============================================================================
+-->
+<policies>
+  <inbound>
+    <base />
+
+    <!--
+      <choose> funciona como um if/else no pipeline do APIM.
+      Avalia condições em ordem e executa o primeiro bloco <when> verdadeiro.
+      Se nenhuma condição for verdadeira, executa <otherwise> (se existir).
+
+      Neste exemplo, o header X-Region determina o backend:
+      - X-Region: us → backend nos EUA
+      - X-Region: eu → backend na Europa
+      - Sem header ou outro valor → backend padrão (Brasil)
+    -->
+    <choose>
+      <when condition="@(context.Request.Headers.GetValueOrDefault("X-Region","") == "us")">
+        <!--
+          set-backend-service: Redireciona a requisição para um backend diferente.
+          Em produção, esta URL apontaria para uma Function App nos EUA.
+        -->
+        <set-backend-service base-url="https://func-hands-on-1-products-us.azurewebsites.net" />
+        <set-header name="X-Routed-To" exists-action="override">
+          <value>us-east</value>
+        </set-header>
+      </when>
+
+      <when condition="@(context.Request.Headers.GetValueOrDefault("X-Region","") == "eu")">
+        <set-backend-service base-url="https://func-hands-on-1-products-eu.azurewebsites.net" />
+        <set-header name="X-Routed-To" exists-action="override">
+          <value>eu-west</value>
+        </set-header>
+      </when>
+
+      <otherwise>
+        <!--
+          Sem header X-Region: usa o backend padrão (configurado na API).
+          Apenas adiciona um header informativo.
+        -->
+        <set-header name="X-Routed-To" exists-action="override">
+          <value>brazil-south (default)</value>
+        </set-header>
+      </otherwise>
+    </choose>
+  </inbound>
+
+  <backend>
+    <base />
+  </backend>
+
+  <outbound>
+    <base />
+  </outbound>
+
+  <on-error>
+    <base />
+  </on-error>
+</policies>

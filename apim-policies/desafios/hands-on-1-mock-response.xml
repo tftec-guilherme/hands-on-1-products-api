@@ -1,0 +1,69 @@
+<!--
+  ============================================================================
+  Desafio 1 (Fácil): Mock Response — Resposta sem Backend
+  ============================================================================
+
+  Este desafio demonstra a política mock-response do APIM, que permite
+  retornar uma resposta fixa SEM encaminhar a requisição ao backend.
+
+  Casos de uso reais:
+  - Prototipar APIs antes do backend estar pronto
+  - Health checks que não precisam do backend
+  - Respostas fixas para endpoints de status/versão
+  - Testes de integração com dados controlados
+
+  Como aplicar:
+  1. No APIM, crie uma nova operação: GET /status
+     - APIM > APIs > Products API > Design > + Add operation
+     - Display name: "Get API Status"
+     - URL: GET /status
+  2. No Inbound processing da operação, clique em "</>"
+  3. Cole este XML
+  4. Teste: GET https://{apim-url}/catalog/v1/status
+     - A resposta será retornada pelo APIM sem chamar a Function App
+
+  Conceito: mock-response
+  Documentação: https://learn.microsoft.com/azure/api-management/mock-response-policy
+  ============================================================================
+-->
+<policies>
+  <inbound>
+    <base />
+
+    <!--
+      mock-response: Intercepta a requisição e retorna uma resposta fixa.
+      O APIM NÃO encaminha a requisição ao backend quando esta política é usada.
+
+      - status-code: Código HTTP da resposta (200, 201, 404, etc.)
+      - content-type: Tipo de conteúdo da resposta
+    -->
+    <mock-response status-code="200" content-type="application/json">
+      <set-body>{
+  "success": true,
+  "data": {
+    "service": "Products API",
+    "version": "1.0.0",
+    "status": "healthy",
+    "timestamp": "2024-01-01T00:00:00Z",
+    "environment": "hands-on-1"
+  }
+}</set-body>
+    </mock-response>
+  </inbound>
+
+  <backend>
+    <!--
+      Nota: O forward-request NÃO será executado porque mock-response
+      já interceptou o fluxo no inbound. O backend é ignorado.
+    -->
+    <base />
+  </backend>
+
+  <outbound>
+    <base />
+  </outbound>
+
+  <on-error>
+    <base />
+  </on-error>
+</policies>

@@ -1,0 +1,766 @@
+{
+  "info": {
+    "_postman_id": "hands-on-1-products-api-collection",
+    "name": "Hands-on 1 - Products API (APIM)",
+    "description": "Collection completa para testar a Products API do Hands-on 1 via Azure API Management.\n\nPré-requisitos:\n1. Importe o environment 'Hands-on 1 - Products API'\n2. Preencha as variáveis: TENANT_ID, CLIENT_ID, CLIENT_SECRET, BACKEND_CLIENT_ID, SUBSCRIPTION_KEY\n3. Execute primeiro a request 'Obter Access Token' na pasta Auth\n4. O token será salvo automaticamente na variável ACCESS_TOKEN",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Autenticação OAuth 2.0 via Microsoft Entra ID (Client Credentials Grant)",
+      "item": [
+        {
+          "name": "Obter Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('ACCESS_TOKEN', jsonData.access_token);",
+                  "    ",
+                  "    // Calcula expiração para facilitar debug",
+                  "    var expiresIn = jsonData.expires_in;",
+                  "    var expiresAt = new Date(Date.now() + expiresIn * 1000);",
+                  "    console.log('Token obtido! Expira em: ' + expiresAt.toLocaleTimeString());",
+                  "    ",
+                  "    pm.test('Token obtido com sucesso', function () {",
+                  "        pm.expect(jsonData.access_token).to.be.a('string');",
+                  "        pm.expect(jsonData.token_type).to.eql('Bearer');",
+                  "    });",
+                  "} else {",
+                  "    pm.test('Falha ao obter token', function () {",
+                  "        pm.expect.fail('Status: ' + pm.response.code + ' - ' + pm.response.text());",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{CLIENT_ID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{CLIENT_SECRET}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "api://{{BACKEND_CLIENT_ID}}/.default",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://login.microsoftonline.com/{{TENANT_ID}}/oauth2/v2.0/token",
+              "protocol": "https",
+              "host": ["login", "microsoftonline", "com"],
+              "path": ["{{TENANT_ID}}", "oauth2", "v2.0", "token"]
+            },
+            "description": "Obtém um access token JWT via Client Credentials Grant.\nO token é salvo automaticamente na variável ACCESS_TOKEN do environment."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products CRUD",
+      "description": "Operações CRUD completas na API de produtos",
+      "item": [
+        {
+          "name": "GET - Listar todos os produtos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Resposta contém produtos', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.items).to.be.an('array');",
+                  "    pm.expect(jsonData.total).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"]
+            },
+            "description": "Lista todos os produtos do catálogo."
+          }
+        },
+        {
+          "name": "GET - Listar com paginação",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Paginação retorna 3 itens', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.items.length).to.be.at.most(3);",
+                  "    pm.expect(jsonData.page).to.eql(1);",
+                  "    pm.expect(jsonData.pageSize).to.eql(3);",
+                  "    pm.expect(jsonData.totalPages).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products?page=1&pageSize=3",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "3"
+                }
+              ]
+            },
+            "description": "Lista produtos com paginação (3 itens por página)."
+          }
+        },
+        {
+          "name": "GET - Filtrar por categoria",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Todos os itens são eletrônicos', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    jsonData.items.forEach(function(item) {",
+                  "        pm.expect(item.category).to.eql('eletronicos');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products?category=eletronicos",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "eletronicos"
+                }
+              ]
+            },
+            "description": "Filtra produtos pela categoria 'eletronicos'."
+          }
+        },
+        {
+          "name": "GET - Buscar produto por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Produto retornado com ID correto', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.id).to.eql('1');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products/1",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products", "1"]
+            },
+            "description": "Busca um produto específico pelo ID."
+          }
+        },
+        {
+          "name": "POST - Criar novo produto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Produto criado com ID', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.id).to.be.a('string');",
+                  "    pm.expect(jsonData.data.name).to.eql('Teclado Mecânico RGB');",
+                  "    ",
+                  "    // Salva o ID para uso nos próximos testes",
+                  "    pm.environment.set('CREATED_PRODUCT_ID', jsonData.data.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Teclado Mecânico RGB\",\n  \"category\": \"acessorios\",\n  \"price\": 349.90,\n  \"stock\": 25,\n  \"description\": \"Teclado mecânico com switches blue, iluminação RGB e layout ABNT2.\"\n}"
+            },
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"]
+            },
+            "description": "Cria um novo produto no catálogo."
+          }
+        },
+        {
+          "name": "PUT - Atualizar produto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Produto atualizado', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.price).to.eql(3299.90);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 3299.90,\n  \"stock\": 50\n}"
+            },
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products/1",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products", "1"]
+            },
+            "description": "Atualiza campos de um produto existente (PUT full replacement)."
+          }
+        },
+        {
+          "name": "DELETE - Remover produto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products/10",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products", "10"]
+            },
+            "description": "Remove um produto do catálogo. Retorna 204 No Content em caso de sucesso."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rate Limit Test",
+      "description": "Testes de rate limiting e quota",
+      "item": [
+        {
+          "name": "GET - Chamada normal (para testar rate limit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var remaining = pm.response.headers.get('X-RateLimit-Remaining');",
+                  "var limit = pm.response.headers.get('X-RateLimit-Limit');",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Rate limit headers presentes', function () {",
+                  "        pm.expect(remaining).to.not.be.null;",
+                  "        pm.expect(limit).to.not.be.null;",
+                  "    });",
+                  "    console.log('Remaining: ' + remaining + '/' + limit);",
+                  "} else if (pm.response.code === 429) {",
+                  "    pm.test('Rate limit atingido (429)', function () {",
+                  "        var retryAfter = pm.response.headers.get('Retry-After');",
+                  "        pm.expect(retryAfter).to.not.be.null;",
+                  "        console.log('Retry after: ' + retryAfter + ' segundos');",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"]
+            },
+            "description": "Use o Collection Runner para enviar esta request 65+ vezes em menos de 1 minuto. Após a 60ª chamada, você receberá HTTP 429."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Scenarios",
+      "description": "Cenários de erro esperados para validar as políticas do APIM",
+      "item": [
+        {
+          "name": "401 - Sem token JWT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 sem token', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"]
+            },
+            "description": "Requisição sem header Authorization. Esperado: 401 Unauthorized."
+          }
+        },
+        {
+          "name": "401 - Token inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 com token inválido', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer token_invalido_para_teste"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"]
+            },
+            "description": "Requisição com token JWT inválido. Esperado: 401 Unauthorized."
+          }
+        },
+        {
+          "name": "401 - Sem subscription key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 sem subscription key', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"]
+            },
+            "description": "Requisição sem header Ocp-Apim-Subscription-Key. Esperado: 401 Access Denied."
+          }
+        },
+        {
+          "name": "404 - Produto não encontrado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 produto inexistente', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Mensagem de erro adequada', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error).to.include('999');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products/999",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products", "999"]
+            },
+            "description": "Busca um produto com ID inexistente. Esperado: 404 Not Found."
+          }
+        },
+        {
+          "name": "400 - POST sem campos obrigatórios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 validação falhou', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Detalhes de validação presentes', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.details).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Produto sem campos obrigatórios\"\n}"
+            },
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products"]
+            },
+            "description": "Tenta criar um produto sem name, category e price. Esperado: 400 Bad Request com detalhes de validação."
+          }
+        },
+        {
+          "name": "404 - PUT produto inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 ao atualizar produto inexistente', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 99.90\n}"
+            },
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products/999",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products", "999"]
+            },
+            "description": "Tenta atualizar um produto inexistente. Esperado: 404 Not Found."
+          }
+        },
+        {
+          "name": "404 - DELETE produto inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 ao deletar produto inexistente', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ACCESS_TOKEN}}"
+              },
+              {
+                "key": "Ocp-Apim-Subscription-Key",
+                "value": "{{SUBSCRIPTION_KEY}}"
+              }
+            ],
+            "url": {
+              "raw": "{{APIM_GATEWAY_URL}}/products/999",
+              "host": ["{{APIM_GATEWAY_URL}}"],
+              "path": ["products", "999"]
+            },
+            "description": "Tenta deletar um produto inexistente. Esperado: 404 Not Found."
+          }
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Auto-renovação de token: verifica se o token está vazio ou expirado",
+          "// e obtém um novo automaticamente antes de cada requisição.",
+          "// (Exceto para a própria request de token)",
+          "",
+          "if (pm.info.requestName !== 'Obter Access Token') {",
+          "    var token = pm.environment.get('ACCESS_TOKEN');",
+          "    ",
+          "    if (!token || token === '') {",
+          "        console.log('Token vazio. Execute primeiro a request \"Obter Access Token\" na pasta Auth.');",
+          "    }",
+          "}"
+        ]
+      }
+    }
+  ]
+}

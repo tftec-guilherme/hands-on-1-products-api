@@ -1,0 +1,77 @@
+# ============================================================
+# CI/CD — Hands-on 1: Products API com Azure API Management
+# ============================================================
+# Deploy da Function App standalone.
+#
+# Secrets necessarios no GitHub:
+#   AZURE_CREDENTIALS                — JSON do Service Principal
+#   AZURE_FUNCTIONAPP_NAME           — Nome da Function App no Azure
+# ============================================================
+
+name: "Deploy Products API"
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: "20"
+
+jobs:
+  validate:
+    name: "Validate"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Verificar sintaxe JavaScript
+        run: |
+          echo "Verificando sintaxe de todos os arquivos .js..."
+          find src -name "*.js" -exec node --check {} +
+
+      - name: Executar testes
+        run: npm test
+
+  deploy:
+    name: "Deploy to Azure"
+    runs-on: ubuntu-latest
+    needs: validate
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Instalar dependencias de producao
+        run: npm install --production
+
+      - name: Login no Azure
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy para Azure Functions
+        uses: azure/functions-action@v1
+        with:
+          app-name: ${{ secrets.AZURE_FUNCTIONAPP_NAME }}
+          package: "."

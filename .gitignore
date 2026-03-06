@@ -1,0 +1,8 @@
+node_modules/
+local.settings.json
+.env
+*.log
+.vscode/
+.azure/
+bin/
+obj/
