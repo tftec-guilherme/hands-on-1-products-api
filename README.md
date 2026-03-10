@@ -7,6 +7,15 @@ Pos-Graduacao em Arquitetura Cloud Azure | TFTEC + Anhanguera
 
 ---
 
+## Guia Passo-a-Passo do Portal Azure
+
+O guia completo com todas as etapas no Portal Azure esta disponivel em:
+
+**[docs/guia-portal.md](docs/guia-portal.md)** — Passo-a-passo detalhado para criar e configurar todos os recursos no Azure Portal.
+
+---
+
+
 ## Cenario
 
 Uma empresa de varejo expoe uma API CRUD de catalogo de produtos para parceiros externos, protegida por OAuth 2.0 via Entra ID, com rate limiting, quota diaria, cache inteligente e documentacao automatica.
